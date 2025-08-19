@@ -77,3 +77,81 @@
 [submodule "usb-jtag-spi"]
 	path = usb-jtag-spi
 	url = https://github.com/openwch/usb-jtag-spi.git
+[submodule "PengKun-PK_SerialPortCommunication"]
+	path = PengKun-PK_SerialPortCommunication
+	url = https://github.com/PengKun-PK/SerialPortCommunication
+[submodule "WCHSoftGroup_Hello"]
+	path = WCHSoftGroup_Hello
+	url = https://github.com/WCHSoftGroup/Hello
+[submodule "WCHSoftGroup_SerialPortDemo-Win"]
+	path = WCHSoftGroup_SerialPortDemo-Win
+	url = https://github.com/WCHSoftGroup/SerialPortDemo-Win
+[submodule "WCHSoftGroup_books"]
+	path = WCHSoftGroup_books
+	url = https://github.com/WCHSoftGroup/books
+[submodule "WCHSoftGroup_ch341par_linux"]
+	path = WCHSoftGroup_ch341par_linux
+	url = https://github.com/WCHSoftGroup/ch341par_linux
+[submodule "WCHSoftGroup_ch341ser_linux"]
+	path = WCHSoftGroup_ch341ser_linux
+	url = https://github.com/WCHSoftGroup/ch341ser_linux
+[submodule "WCHSoftGroup_ch343ser_linux"]
+	path = WCHSoftGroup_ch343ser_linux
+	url = https://github.com/WCHSoftGroup/ch343ser_linux
+[submodule "WCHSoftGroup_ch347"]
+	path = WCHSoftGroup_ch347
+	url = https://github.com/WCHSoftGroup/ch347
+[submodule "WCHSoftGroup_ch34x_mphsi_master_linux"]
+	path = WCHSoftGroup_ch34x_mphsi_master_linux
+	url = https://github.com/WCHSoftGroup/ch34x_mphsi_master_linux
+[submodule "WCHSoftGroup_ch34xser_macos"]
+	path = WCHSoftGroup_ch34xser_macos
+	url = https://github.com/WCHSoftGroup/ch34xser_macos
+[submodule "WCHSoftGroup_ch35_38x_linux"]
+	path = WCHSoftGroup_ch35_38x_linux
+	url = https://github.com/WCHSoftGroup/ch35_38x_linux
+[submodule "WCHSoftGroup_ch36x_linux"]
+	path = WCHSoftGroup_ch36x_linux
+	url = https://github.com/WCHSoftGroup/ch36x_linux
+[submodule "WCHSoftGroup_ch37x_hcd_linux"]
+	path = WCHSoftGroup_ch37x_hcd_linux
+	url = https://github.com/WCHSoftGroup/ch37x_hcd_linux
+[submodule "WCHSoftGroup_ch390_linux"]
+	path = WCHSoftGroup_ch390_linux
+	url = https://github.com/WCHSoftGroup/ch390_linux
+[submodule "WCHSoftGroup_ch397_linux"]
+	path = WCHSoftGroup_ch397_linux
+	url = https://github.com/WCHSoftGroup/ch397_linux
+[submodule "WCHSoftGroup_ch422_linux"]
+	path = WCHSoftGroup_ch422_linux
+	url = https://github.com/WCHSoftGroup/ch422_linux
+[submodule "WCHSoftGroup_ch423_linux"]
+	path = WCHSoftGroup_ch423_linux
+	url = https://github.com/WCHSoftGroup/ch423_linux
+[submodule "WCHSoftGroup_ch432ser_linux"]
+	path = WCHSoftGroup_ch432ser_linux
+	url = https://github.com/WCHSoftGroup/ch432ser_linux
+[submodule "WCHSoftGroup_ch9344ser_linux"]
+	path = WCHSoftGroup_ch9344ser_linux
+	url = https://github.com/WCHSoftGroup/ch9344ser_linux
+[submodule "WCHSoftGroup_ch9431_linux"]
+	path = WCHSoftGroup_ch9431_linux
+	url = https://github.com/WCHSoftGroup/ch9431_linux
+[submodule "WCHSoftGroup_ch9434ser_linux"]
+	path = WCHSoftGroup_ch9434ser_linux
+	url = https://github.com/WCHSoftGroup/ch9434ser_linux
+[submodule "WCHSoftGroup_tty_uart"]
+	path = WCHSoftGroup_tty_uart
+	url = https://github.com/WCHSoftGroup/tty_uart
+[submodule "WCHSoftGroup_wchisp_linux"]
+	path = WCHSoftGroup_wchisp_linux
+	url = https://github.com/WCHSoftGroup/wchisp_linux
+[submodule "github_CopilotForXcode"]
+	path = github_CopilotForXcode
+	url = https://github.com/github/CopilotForXcode
+[submodule "github_copilot.vim"]
+	path = github_copilot.vim
+	url = https://github.com/github/copilot.vim
+[submodule "mobinsheng_books"]
+	path = mobinsheng_books
+	url = https://github.com/mobinsheng/books

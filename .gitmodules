@@ -28,7 +28,7 @@
 	url = https://github.com/openwch/ch32v307.git
 [submodule "ch32x035"]
 	path = ch32x035
-	url = https://github.com/WCHSoftGroup/ch32x035.git
+	url = https://github.com/openwch/ch32x035.git
 [submodule "ch334"]
 	path = ch334
 	url = https://github.com/WCHSoftGroup/ch334.git

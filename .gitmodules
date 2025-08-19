@@ -6,7 +6,7 @@
 	url = https://github.com/openwch/board_manager_files.git
 [submodule "ch32_training_documentation"]
 	path = ch32_training_documentation
-	url = https://github.com/WCHSoftGroup/ch32_training_documentation.git
+	url = https://github.com/openwch/ch32_training_documentation.git
 [submodule "ch32f20x"]
 	path = ch32f20x
 	url = https://github.com/WCHSoftGroup/ch32f20x.git

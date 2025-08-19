@@ -55,7 +55,7 @@
 	url = https://github.com/openwch/ch643.git
 [submodule "ch9141"]
 	path = ch9141
-	url = https://github.com/WCHSoftGroup/ch9141.git
+	url = https://github.com/openwch/ch9141.git
 [submodule "E_Card"]
 	path = E_Card
 	url = git@github.com:manupawickramasinghe/E_Card.git

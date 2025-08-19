@@ -9,7 +9,7 @@
 	url = https://github.com/openwch/ch32_training_documentation.git
 [submodule "ch32f20x"]
 	path = ch32f20x
-	url = https://github.com/WCHSoftGroup/ch32f20x.git
+	url = https://github.com/openwch/ch32f20x.git
 [submodule "ch32l103"]
 	path = ch32l103
 	url = https://github.com/WCHSoftGroup/ch32l103.git

@@ -64,7 +64,7 @@
 	url = https://github.com/openwch/nfc.git
 [submodule "openocd_wch"]
 	path = openocd_wch
-	url = https://github.com/WCHSoftGroup/openocd_wch.git
+	url = https://github.com/openwch/openocd_wch.git
 [submodule "risc-none-embed-gcc"]
 	path = risc-none-embed-gcc
 	url = https://github.com/WCHSoftGroup/risc-none-embed-gcc.git

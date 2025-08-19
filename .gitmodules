@@ -3,7 +3,7 @@
 	url = https://github.com/openwch/arduino_core_ch32.git
 [submodule "board_manager_files"]
 	path = board_manager_files
-	url = https://github.com/WCHSoftGroup/board_manager_files.git
+	url = https://github.com/openwch/board_manager_files.git
 [submodule "ch32_training_documentation"]
 	path = ch32_training_documentation
 	url = https://github.com/WCHSoftGroup/ch32_training_documentation.git

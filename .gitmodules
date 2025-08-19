@@ -61,7 +61,7 @@
 	url = git@github.com:manupawickramasinghe/E_Card.git
 [submodule "nfc"]
 	path = nfc
-	url = https://github.com/WCHSoftGroup/nfc.git
+	url = https://github.com/openwch/nfc.git
 [submodule "openocd_wch"]
 	path = openocd_wch
 	url = https://github.com/WCHSoftGroup/openocd_wch.git

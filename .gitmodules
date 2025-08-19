@@ -40,7 +40,7 @@
 	url = https://github.com/openwch/ch55x.git
 [submodule "ch569"]
 	path = ch569
-	url = https://github.com/WCHSoftGroup/ch569.git
+	url = https://github.com/openwch/ch569.git
 [submodule "ch583"]
 	path = ch583
 	url = https://github.com/WCHSoftGroup/ch583.git

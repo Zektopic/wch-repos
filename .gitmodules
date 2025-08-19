@@ -67,7 +67,7 @@
 	url = https://github.com/openwch/openocd_wch.git
 [submodule "risc-none-embed-gcc"]
 	path = risc-none-embed-gcc
-	url = https://github.com/WCHSoftGroup/risc-none-embed-gcc.git
+	url = https://github.com/openwch/risc-none-embed-gcc.git
 [submodule "RISC-V_ESC"]
 	path = RISC-V_ESC
 	url = https://github.com/openwch/RISC-V_ESC.git

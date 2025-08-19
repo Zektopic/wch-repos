@@ -73,7 +73,7 @@
 	url = https://github.com/openwch/RISC-V_ESC.git
 [submodule "schpcb_lib"]
 	path = schpcb_lib
-	url = https://github.com/WCHSoftGroup/schpcb_lib.git
+	url = https://github.com/openwch/schpcb_lib.git
 [submodule "usb-jtag-spi"]
 	path = usb-jtag-spi
 	url = https://github.com/WCHSoftGroup/usb-jtag-spi.git

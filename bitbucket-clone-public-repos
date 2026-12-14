@@ -1,68 +1,107 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Check if jq is installed
-if ! command -v jq >/dev/null; then
-    echo "Error: 'jq' is not installed. Please install 'jq' before running this script."
+for cmd in curl git jq; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "Error: '$cmd' is not installed. Please install '$cmd' before running this script." >&2
+        exit 1
+    fi
+done
+
+if [ $# -lt 1 ] || [ -z "${1:-}" ]; then
+    echo "Error: Bitbucket username or URL is missing." >&2
+    echo "Usage: $0 <username_or_url> [target_directory]" >&2
     exit 1
 fi
 
-# Function to extract the Bitbucket username from a URL
+# Extract the Bitbucket workspace/username from a URL
 extract_username_from_url() {
     local url=$1
     local username=""
+
     if [[ $url =~ bitbucket\.org/([^/]+) ]]; then
-        username=${BASH_REMATCH[1]}
+        username="${BASH_REMATCH[1]}"
     fi
-    echo "$username"
+
+    printf '%s\n' "$username"
 }
 
-# Check if the username/URL parameter is provided
-if [ $# -eq 0 ]; then
-    echo "Error: Bitbucket username or URL is missing."
-    echo "Usage: $0 <username_or_url> [target_directory]"
-    exit 1
-fi
-
-# Extract the Bitbucket username or URL from the parameter
 PARAMETER="$1"
-USERNAME=$(extract_username_from_url "$PARAMETER")
-
-# Set the target directory or fallback to the current directory
-TARGET_DIR="${2:-$(pwd)}"
-mkdir "$TARGET_DIR" -p
+USERNAME="$(extract_username_from_url "$PARAMETER")"
 
 if [ -z "$USERNAME" ]; then
-  # The input is a username
-  USERNAME="$PARAMETER"
+    USERNAME="$PARAMETER"
 fi
 
-# Fetch the repository URLs using the Bitbucket API
-REPO_URLS=$(curl -s "https://api.bitbucket.org/2.0/repositories/$USERNAME" | jq -r '.values[].links.clone[].href')
-
-# Check if repositories are found
-if [ -z "$REPO_URLS" ]; then
-    echo "No repositories found for the Bitbucket user: $USERNAME"
+if ! [[ $USERNAME =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo "Error: Invalid Bitbucket username/workspace: '$USERNAME'" >&2
     exit 1
 fi
 
-# Iterate over each repository URL
-for URL in $REPO_URLS; do
-    # Extract the repository name from the URL
-    REPO_NAME=$(basename -s .git "$URL")
+TARGET_DIR="${2:-$(pwd)}"
+mkdir -p -- "$TARGET_DIR"
+
+CURL_ARGS=(
+    -fsSL
+    --connect-timeout 15
+    --max-time 60
+)
+
+REPO_URLS=()
+NEXT_URL="https://api.bitbucket.org/2.0/repositories/${USERNAME}"
+
+while [ -n "$NEXT_URL" ]; do
+    if ! [[ $NEXT_URL =~ ^https://api\.bitbucket\.org/ ]]; then
+        echo "Error: Refusing to follow unexpected pagination URL: $NEXT_URL" >&2
+        exit 1
+    fi
+
+    if ! RESPONSE="$(curl "${CURL_ARGS[@]}" "$NEXT_URL")"; then
+        echo "Error: Failed to fetch repositories from Bitbucket API for user '$USERNAME'." >&2
+        exit 1
+    fi
+
+    if ! printf '%s\n' "$RESPONSE" | jq -e '.values | type == "array"' >/dev/null 2>&1; then
+        echo "Error: Unexpected response from Bitbucket API for user '$USERNAME'." >&2
+        exit 1
+    fi
+
+    while IFS= read -r clone_url; do
+        [ -n "$clone_url" ] || continue
+        REPO_URLS+=("$clone_url")
+    done < <(printf '%s\n' "$RESPONSE" | jq -r '.values[]?.links.clone[]? | select(.name == "https") | .href // empty')
+
+    NEXT_URL="$(printf '%s\n' "$RESPONSE" | jq -r '.next // empty')"
+done
+
+if [ ${#REPO_URLS[@]} -eq 0 ]; then
+    echo "No repositories found for the Bitbucket user: $USERNAME" >&2
+    exit 1
+fi
+
+for URL in "${REPO_URLS[@]}"; do
+    if ! [[ $URL =~ ^https?:// ]]; then
+        echo "Warning: Skipping unsupported repository URL: $URL" >&2
+        continue
+    fi
+
+    REPO_NAME="$(basename -s .git -- "$URL")"
+    if [ -z "$REPO_NAME" ] || [ "$REPO_NAME" = "." ] || [ "$REPO_NAME" = ".." ] || [[ $REPO_NAME == -* ]] || [[ $REPO_NAME == */* ]]; then
+        echo "Warning: Skipping unsafe repository name derived from URL: $URL" >&2
+        continue
+    fi
+
     echo
     echo "Processing '$REPO_NAME'..."
     echo "============================================"
 
-    # Check if the directory already exists
     if [ -d "$TARGET_DIR/$REPO_NAME" ]; then
         echo "Repository '$REPO_NAME' already exists in '$TARGET_DIR'. Updating..."
-        cd "$TARGET_DIR/$REPO_NAME"
-        git pull
-        cd "$TARGET_DIR"
+        git -C "$TARGET_DIR/$REPO_NAME" pull
         echo
     else
         echo "Cloning repository: $REPO_NAME"
-        git clone "$URL" "$TARGET_DIR/$REPO_NAME"
+        git clone -- "$URL" "$TARGET_DIR/$REPO_NAME"
         echo
     fi
 done

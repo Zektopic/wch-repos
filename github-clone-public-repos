@@ -1,87 +1,115 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Check if jq is installed
-if ! command -v jq >/dev/null; then
-    echo "Error: 'jq' is not installed. Please install 'jq' before running this script."
+for cmd in curl git jq; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "Error: '$cmd' is not installed. Please install '$cmd' before running this script." >&2
+        exit 1
+    fi
+done
+
+if [ $# -lt 1 ] || [ -z "${1:-}" ]; then
+    echo "Error: GitHub username or URL is missing." >&2
+    echo "Usage: $0 <username_or_url> [target_directory]" >&2
     exit 1
 fi
 
-# Check if the username/URL parameter is provided
-if [ $# -eq 0 ]; then
-    echo "Error: GitHub username or URL is missing."
-    echo "Usage: $0 <username_or_url> [target_directory]"
-    exit 1
-fi
-
-# Function to extract the GitHub username from a URL
+# Extract the GitHub username from a github.com URL or bare username
 extract_username_from_url() {
-    local url=$1
+    local input=$1
     local username=""
 
-    # Extract the username from the URL
-    if [[ $url == *"://"* ]]; then
-        username=$(echo "$url" | awk -F/ '{print $4}')
-    elif [[ $url == *"/"* ]]; then
-        username=$(echo "$url" | awk -F/ '{print $2}')
+    if [[ $input =~ ^(https?://)?(www\.)?github\.com/([^/]+) ]]; then
+        username="${BASH_REMATCH[3]}"
     else
-        username="$url"
+        username="$input"
     fi
 
-    echo "$username"
+    printf '%s\n' "$username"
 }
 
-# Function to extract the repository name from a URL
-extract_repo_name_from_url() {
-    local url=$1
-    local repo_name=""
-
-    if [[ $url =~ github\.com/[^/]+/([^/]+)/?.* ]]; then
-        repo_name=${BASH_REMATCH[1]}
-    fi
-
-    echo "$repo_name"
-}
-
-# Set the target directory or fallback to the current directory
-TARGET_DIR="${2:-$(pwd)}"
-mkdir "$TARGET_DIR" -p
-
-# Extract the GitHub username or URL from the parameter
 PARAMETER="$1"
-USERNAME=$(extract_username_from_url "$PARAMETER")
+USERNAME="$(extract_username_from_url "$PARAMETER")"
 
 if [ -z "$USERNAME" ]; then
-  # The input is a username
-  USERNAME="$PARAMETER"
+    USERNAME="$PARAMETER"
 fi
 
-# Fetch the repository URLs using the GitHub API
-REPO_URLS=$(curl -s "https://api.github.com/users/$USERNAME/repos?type=public&per_page=1000" | jq -r '.[].clone_url')
-
-# Check if repositories are found
-if [ -z "$REPO_URLS" ]; then
-    echo "No public repositories found for the GitHub user: $USERNAME"
+if ! [[ $USERNAME =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$ ]]; then
+    echo "Error: Invalid GitHub username: '$USERNAME'" >&2
     exit 1
 fi
 
-# Iterate over each repository URL
-for URL in $REPO_URLS; do
-    # Extract the repository name from the URL
-    REPO_NAME=$(basename -s .git "$URL")
+TARGET_DIR="${2:-$(pwd)}"
+mkdir -p -- "$TARGET_DIR"
+
+CURL_ARGS=(
+    -fsSL
+    --connect-timeout 15
+    --max-time 60
+    -H "Accept: application/vnd.github+json"
+)
+if [ -n "${GITHUB_TOKEN:-}" ]; then
+    CURL_ARGS+=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+fi
+
+REPO_URLS=()
+PAGE=1
+PER_PAGE=100
+
+while true; do
+    API_URL="https://api.github.com/users/${USERNAME}/repos?type=public&per_page=${PER_PAGE}&page=${PAGE}"
+    if ! RESPONSE="$(curl "${CURL_ARGS[@]}" "$API_URL")"; then
+        echo "Error: Failed to fetch repositories from GitHub API for user '$USERNAME'." >&2
+        exit 1
+    fi
+
+    if ! printf '%s\n' "$RESPONSE" | jq -e 'type == "array"' >/dev/null 2>&1; then
+        echo "Error: Unexpected response from GitHub API for user '$USERNAME'." >&2
+        exit 1
+    fi
+
+    PAGE_COUNT=0
+    while IFS= read -r clone_url; do
+        [ -n "$clone_url" ] || continue
+        REPO_URLS+=("$clone_url")
+        PAGE_COUNT=$((PAGE_COUNT + 1))
+    done < <(printf '%s\n' "$RESPONSE" | jq -r '.[].clone_url // empty')
+
+    if [ "$PAGE_COUNT" -lt "$PER_PAGE" ]; then
+        break
+    fi
+    PAGE=$((PAGE + 1))
+done
+
+if [ ${#REPO_URLS[@]} -eq 0 ]; then
+    echo "No public repositories found for the GitHub user: $USERNAME" >&2
+    exit 1
+fi
+
+for URL in "${REPO_URLS[@]}"; do
+    if ! [[ $URL =~ ^https?:// ]]; then
+        echo "Warning: Skipping unsupported repository URL: $URL" >&2
+        continue
+    fi
+
+    REPO_NAME="$(basename -s .git -- "$URL")"
+    if [ -z "$REPO_NAME" ] || [ "$REPO_NAME" = "." ] || [ "$REPO_NAME" = ".." ] || [[ $REPO_NAME == -* ]] || [[ $REPO_NAME == */* ]]; then
+        echo "Warning: Skipping unsafe repository name derived from URL: $URL" >&2
+        continue
+    fi
+
     echo
     echo "Processing '$REPO_NAME'..."
     echo "============================================"
 
-    # Check if the directory already exists
     if [ -d "$TARGET_DIR/$REPO_NAME" ]; then
         echo "Repository '$REPO_NAME' already exists in '$TARGET_DIR'. Updating..."
-        cd "$TARGET_DIR/$REPO_NAME"
-        git pull
-        cd "$TARGET_DIR"
+        git -C "$TARGET_DIR/$REPO_NAME" pull
         echo
     else
         echo "Cloning repository: $REPO_NAME"
-        git clone "$URL" "$TARGET_DIR/$REPO_NAME"
+        git clone -- "$URL" "$TARGET_DIR/$REPO_NAME"
         echo
     fi
 done

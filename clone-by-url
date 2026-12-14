@@ -1,39 +1,50 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Function to extract the hostname from a URL
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# Extract the hostname from a URL
 extract_hostname() {
     local url=$1
     local hostname=""
 
-    # Extract the hostname from the URL
-    if [[ $url =~ ^(https?://)?([^/]+).* ]]; then
-        hostname=${BASH_REMATCH[2]}
+    if [[ $url =~ ^(https?://)?([^/]+) ]]; then
+        hostname="${BASH_REMATCH[2]}"
     fi
 
-    echo "$hostname"
+    # Strip optional port for service matching
+    hostname="${hostname%%:*}"
+    printf '%s\n' "$hostname"
 }
 
-# Check if the URL parameter is provided
-if [ $# -lt 1 ]; then
-    echo "Error: Repository URL is missing."
-    echo "Usage: $0 <repo_url> [target_directory]"
+if [ $# -lt 1 ] || [ -z "${1:-}" ]; then
+    echo "Error: Repository URL is missing." >&2
+    echo "Usage: $0 <repo_url> [target_directory]" >&2
     exit 1
 fi
 
-# Extract the hostname from the URL
 URL="$1"
-TARGET_DIR="$2"
-HOSTNAME=$(extract_hostname "$URL")
+TARGET_DIR="${2:-}"
+HOSTNAME="$(extract_hostname "$URL")"
 
-# Check the hostname to determine the repository hosting service
-case "$HOSTNAME" in
-    github.com)
-        ./github-clone-public-repos "$URL" "$TARGET_DIR"
+if [ -z "$HOSTNAME" ]; then
+    echo "Error: Could not extract hostname from URL: $URL" >&2
+    exit 1
+fi
+
+ARGS=("$URL")
+if [ -n "$TARGET_DIR" ]; then
+    ARGS+=("$TARGET_DIR")
+fi
+
+case "${HOSTNAME,,}" in
+    github.com|www.github.com)
+        exec "$SCRIPT_DIR/github-clone-public-repos" "${ARGS[@]}"
         ;;
-    bitbucket.org)
-        ./bitbucket-clone-public-repos "$URL" "$TARGET_DIR"
+    bitbucket.org|www.bitbucket.org)
+        exec "$SCRIPT_DIR/bitbucket-clone-public-repos" "${ARGS[@]}"
         ;;
     *)
-        ./gitlab-clone-public-repos "$URL" "$TARGET_DIR"
+        exec "$SCRIPT_DIR/gitlab-clone-public-repos" "${ARGS[@]}"
         ;;
 esac

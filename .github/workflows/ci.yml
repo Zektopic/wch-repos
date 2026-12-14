@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Validate shell scripts and submodules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Syntax-check bash scripts
+        run: |
+          bash -n clone-by-url
+          bash -n github-clone-public-repos
+          bash -n bitbucket-clone-public-repos
+          bash -n gitlab-clone-public-repos
+
+      - name: Run ShellCheck on bash scripts
+        run: |
+          shellcheck \
+            clone-by-url \
+            github-clone-public-repos \
+            bitbucket-clone-public-repos \
+            gitlab-clone-public-repos
+
+      - name: Validate .gitmodules syntax
+        run: |
+          git config --file .gitmodules --list > /dev/null

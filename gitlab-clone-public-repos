@@ -1,107 +1,143 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-# Check if jq is installed
-if ! command -v jq >/dev/null; then
-    echo "Error: 'jq' is not installed. Please install 'jq' before running this script."
+for cmd in curl git jq; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "Error: '$cmd' is not installed. Please install '$cmd' before running this script." >&2
+        exit 1
+    fi
+done
+
+if [ $# -lt 1 ] || [ -z "${1:-}" ]; then
+    echo "Error: GitLab URL or username is missing." >&2
+    echo "Usage: $0 <gitlab_url_or_username> [target_directory]" >&2
     exit 1
 fi
 
-# Check if awk is installed
-if ! command -v awk >/dev/null; then
-    echo "Error: 'awk' is not installed. Please install 'awk' before running this script."
-    exit 1
-fi
-
-# Check if sed is installed
-if ! command -v sed >/dev/null; then
-    echo "Error: 'sed' is not installed. Please install 'sed' before running this script."
-    exit 1
-fi
-
-# Check if the GitLab URL parameter is provided
-if [ $# -lt 1 ]; then
-    echo "Error: GitLab URL is missing."
-    echo "Usage: $0 <gitlab_url> [target_directory]"
-    exit 1
-fi
-
-# Function to extract the GitLab username from the URL
+# Extract the GitLab username from a URL or bare username
 extract_gitlab_username() {
-    local url=$1
+    local input=$1
+    local stripped=""
     local username=""
 
-    # Extract the username from the URL
-    if [[ $url == *"://"* ]]; then
-        username=$(echo "$url" | awk -F/ '{print $4}')
-    elif [[ $url == *"/"* ]]; then
-        username=$(echo "$url" | awk -F/ '{print $2}')
+    stripped="${input#http://}"
+    stripped="${stripped#https://}"
+
+    if [[ $stripped == */* ]]; then
+        stripped="${stripped#*/}"
+        username="${stripped%%/*}"
     else
-        username="$url"
+        username="$stripped"
     fi
 
-    echo "$username"
+    printf '%s\n' "$username"
 }
 
-# Function to extract the GitLab hostname from the URL
+# Extract the GitLab hostname from a URL (defaults to gitlab.com for bare usernames)
 extract_gitlab_hostname() {
-    local url=$1
+    local input=$1
     local hostname=""
 
-    # Extract the hostname from the URL
-    if [[ $url =~ ^(?:https?://)?([^/]+) ]]; then
-        hostname=${BASH_REMATCH[1]}
+    if [[ $input == *"://"* ]] || [[ $input == */* ]]; then
+        if [[ $input =~ ^(https?://)?([^/]+) ]]; then
+            hostname="${BASH_REMATCH[2]}"
+        fi
     fi
 
-    # Use "gitlab.com" as the default if hostname is empty
     if [ -z "$hostname" ]; then
         hostname="gitlab.com"
     fi
 
-    echo "$hostname"
+    printf '%s\n' "$hostname"
 }
 
+GITLAB_URL="${1%/}"
+USERNAME="$(extract_gitlab_username "$GITLAB_URL")"
+RAW_HOSTNAME="$(extract_gitlab_hostname "$GITLAB_URL")"
 
-# Extract the GitLab username and hostname from the GitLab URL
-GITLAB_URL="$1"
-GITLAB_URL=${GITLAB_URL%/}  # Remove trailing slash if present
-USERNAME=$(extract_gitlab_username "$GITLAB_URL")
-HOSTNAME=$(extract_gitlab_hostname "$GITLAB_URL")
-
-
-# Add "https://" if the URL doesn't start with it
-if ! [[ $HOSTNAME =~ ^https?:// ]]; then
-    HOSTNAME="https://$HOSTNAME"
-fi
-
-# Set the target directory or fallback to the current directory
-TARGET_DIR="${2:-$(pwd)}"
-mkdir "$TARGET_DIR" -p
-
-# Fetch the repository URLs using the GitLab API
-REPO_URLS=$(curl -s "$HOSTNAME/api/v4/users/$USERNAME/projects?visibility=public&per_page=1000" | jq -r '.[].http_url_to_repo')
-
-# Check if the username is valid and repositories are found
-if [ -z "$REPO_URLS" ]; then
-    echo "No public repositories found for the GitLab user: $USERNAME"
+if ! [[ $RAW_HOSTNAME =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*(:[0-9]+)?$ ]]; then
+    echo "Error: Invalid GitLab hostname: '$RAW_HOSTNAME'" >&2
     exit 1
 fi
 
-# Iterate over each repository URL
-for URL in $REPO_URLS; do
-    # Extract the repository name from the URL
-    REPO_NAME=$(basename -s .git "$URL")
+if ! [[ $USERNAME =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo "Error: Invalid GitLab username: '$USERNAME'" >&2
+    exit 1
+fi
+
+SCHEME="https"
+if [[ $GITLAB_URL == http://* ]]; then
+    SCHEME="http"
+fi
+BASE_URL="${SCHEME}://${RAW_HOSTNAME}"
+
+TARGET_DIR="${2:-$(pwd)}"
+mkdir -p -- "$TARGET_DIR"
+
+CURL_ARGS=(
+    -fsSL
+    --connect-timeout 15
+    --max-time 60
+)
+if [ -n "${GITLAB_TOKEN:-}" ]; then
+    CURL_ARGS+=(-H "PRIVATE-TOKEN: ${GITLAB_TOKEN}")
+fi
+
+REPO_URLS=()
+PAGE=1
+PER_PAGE=100
+
+while true; do
+    API_URL="${BASE_URL}/api/v4/users/${USERNAME}/projects?visibility=public&per_page=${PER_PAGE}&page=${PAGE}"
+    if ! RESPONSE="$(curl "${CURL_ARGS[@]}" "$API_URL")"; then
+        echo "Error: Failed to fetch repositories from GitLab API (${BASE_URL}) for user '$USERNAME'." >&2
+        exit 1
+    fi
+
+    if ! printf '%s\n' "$RESPONSE" | jq -e 'type == "array"' >/dev/null 2>&1; then
+        echo "Error: Unexpected response from GitLab API (${BASE_URL}) for user '$USERNAME'." >&2
+        exit 1
+    fi
+
+    PAGE_COUNT=0
+    while IFS= read -r clone_url; do
+        [ -n "$clone_url" ] || continue
+        REPO_URLS+=("$clone_url")
+        PAGE_COUNT=$((PAGE_COUNT + 1))
+    done < <(printf '%s\n' "$RESPONSE" | jq -r '.[].http_url_to_repo // empty')
+
+    if [ "$PAGE_COUNT" -lt "$PER_PAGE" ]; then
+        break
+    fi
+    PAGE=$((PAGE + 1))
+done
+
+if [ ${#REPO_URLS[@]} -eq 0 ]; then
+    echo "No public repositories found for the GitLab user: $USERNAME" >&2
+    exit 1
+fi
+
+for URL in "${REPO_URLS[@]}"; do
+    if ! [[ $URL =~ ^https?:// ]]; then
+        echo "Warning: Skipping unsupported repository URL: $URL" >&2
+        continue
+    fi
+
+    REPO_NAME="$(basename -s .git -- "$URL")"
+    if [ -z "$REPO_NAME" ] || [ "$REPO_NAME" = "." ] || [ "$REPO_NAME" = ".." ] || [[ $REPO_NAME == -* ]] || [[ $REPO_NAME == */* ]]; then
+        echo "Warning: Skipping unsafe repository name derived from URL: $URL" >&2
+        continue
+    fi
+
     echo
     echo "Processing '$REPO_NAME'..."
     echo "============================================"
 
-    # Check if the directory already exists
     if [ -d "$TARGET_DIR/$REPO_NAME" ]; then
         echo "Repository '$REPO_NAME' already exists in '$TARGET_DIR'. Updating..."
-        cd "$TARGET_DIR/$REPO_NAME"
-        git pull
-        cd "$TARGET_DIR"
+        git -C "$TARGET_DIR/$REPO_NAME" pull
     else
         echo "Cloning repository: $REPO_NAME"
-        git clone "$URL" "$TARGET_DIR/$REPO_NAME"
+        git clone -- "$URL" "$TARGET_DIR/$REPO_NAME"
     fi
 done
